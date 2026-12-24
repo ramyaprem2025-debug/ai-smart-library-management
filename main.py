@@ -1,14 +1,21 @@
 
 import streamlit as st
 import sqlite3
+import pandas as pd
 from datetime import date, timedelta
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-st.set_page_config(page_title="AI Smart Library", page_icon="📚", layout="wide")
+st.set_page_config(
+    page_title="AI Smart Library",
+    page_icon="📚",
+    layout="wide"
+)
 
 conn = sqlite3.connect("library.db")
 cursor = conn.cursor()
+
+# DATABASE TABLES
 
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS books (
@@ -40,7 +47,10 @@ CREATE TABLE IF NOT EXISTS issues (
     status TEXT DEFAULT 'Issued'
 )
 """)
+
 conn.commit()
+
+# ADMIN LOGIN
 
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
@@ -69,6 +79,8 @@ if st.sidebar.button("Logout"):
     st.session_state.logged_in = False
     st.rerun()
 
+# SIDEBAR MENU
+
 menu = st.sidebar.selectbox("Menu", [
     "Dashboard",
     "Add Books",
@@ -80,17 +92,22 @@ menu = st.sidebar.selectbox("Menu", [
     "Return Book",
     "View Issue Records",
     "Due Date & Fine",
-    "Fine Management Report", 
+    "Fine Management Report",
     "Book Availability Analytics",
-    "Student Dashboard", 
+    "Student Dashboard",
     "AI Book Recommendation"
 ])
+
+# 1. DASHBOARD
 
 if menu == "Dashboard":
     st.header("📊 Library Dashboard")
 
     cursor.execute("SELECT COUNT(*) FROM books")
-    total_books = cursor.fetchone()[0]
+    total_titles = cursor.fetchone()[0]
+
+    cursor.execute("SELECT SUM(quantity) FROM books")
+    total_books = cursor.fetchone()[0] or 0
 
     cursor.execute("SELECT COUNT(*) FROM students")
     total_students = cursor.fetchone()[0]
@@ -99,9 +116,13 @@ if menu == "Dashboard":
     issued_books = cursor.fetchone()[0]
 
     c1, c2, c3 = st.columns(3)
-    c1.metric("Book Titles", total_books)
+    c1.metric("Book Titles", total_titles)
     c2.metric("Students", total_students)
     c3.metric("Books Issued", issued_books)
+
+    st.metric("Total Book Copies", total_books)
+
+# 2. ADD BOOKS
 
 elif menu == "Add Books":
     st.header("📖 Add New Book")
@@ -109,11 +130,15 @@ elif menu == "Add Books":
     book_id = st.text_input("Book ID")
     book_name = st.text_input("Book Name")
     author = st.text_input("Author Name")
+
     category = st.selectbox(
         "Category",
         ["ECE", "Computer Science", "AI & ML", "Others"]
     )
-    quantity = st.number_input("Quantity", min_value=1, step=1)
+
+    quantity = st.number_input(
+        "Quantity", min_value=1, step=1
+    )
 
     if st.button("Save Book"):
         if book_id and book_name and author:
@@ -129,6 +154,8 @@ elif menu == "Add Books":
         else:
             st.warning("Fill all details")
 
+# 3. VIEW BOOKS
+
 elif menu == "View Books":
     st.header("📚 All Library Books")
 
@@ -136,31 +163,45 @@ elif menu == "View Books":
     books = cursor.fetchall()
 
     if books:
-        st.dataframe(books, use_container_width=True)
+        st.dataframe(
+            books,
+            use_container_width=True
+        )
     else:
         st.info("No books available")
+
+# 4. SEARCH BOOKS
 
 elif menu == "Search Books":
     st.header("🔍 Search & Filter Books")
 
-    search_text = st.text_input("Search by Book Name or Author")
+    search_text = st.text_input(
+        "Search by Book Name or Author"
+    )
 
     cursor.execute("SELECT DISTINCT category FROM books")
-    categories = [r[0] for r in cursor.fetchall() if r[0]]
+    categories = [
+        r[0] for r in cursor.fetchall() if r[0]
+    ]
 
     selected_category = st.selectbox(
         "Filter by Category",
         ["All Categories"] + categories
     )
 
-    available_only = st.checkbox("Show Available Books Only")
+    available_only = st.checkbox(
+        "Show Available Books Only"
+    )
 
     query = "SELECT * FROM books WHERE 1=1"
     params = []
 
     if search_text:
         query += " AND (book_name LIKE ? OR author LIKE ?)"
-        params.extend([f"%{search_text}%", f"%{search_text}%"])
+        params.extend([
+            f"%{search_text}%",
+            f"%{search_text}%"
+        ])
 
     if selected_category != "All Categories":
         query += " AND category = ?"
@@ -178,6 +219,8 @@ elif menu == "Search Books":
     else:
         st.info("No matching books found")
 
+# 5. STUDENT REGISTRATION
+
 elif menu == "Student Registration":
     st.header("🎓 Student Registration")
 
@@ -185,11 +228,13 @@ elif menu == "Student Registration":
     student_name = st.text_input("Student Name")
 
     department = st.selectbox(
-        "Department", ["ECE", "CSE", "EEE", "IT", "Other"]
+        "Department",
+        ["ECE", "CSE", "EEE", "IT", "Other"]
     )
 
     year = st.selectbox(
-        "Year", ["First Year", "Second Year", "Third Year", "Final Year"]
+        "Year",
+        ["First Year", "Second Year", "Third Year", "Final Year"]
     )
 
     email = st.text_input("Email ID")
@@ -199,7 +244,13 @@ elif menu == "Student Registration":
             try:
                 cursor.execute(
                     "INSERT INTO students VALUES (?, ?, ?, ?, ?)",
-                    (student_id, student_name, department, year, email)
+                    (
+                        student_id,
+                        student_name,
+                        department,
+                        year,
+                        email
+                    )
                 )
                 conn.commit()
                 st.success("Student Registered Successfully!")
@@ -207,6 +258,8 @@ elif menu == "Student Registration":
                 st.error("Student ID already exists!")
         else:
             st.warning("Please fill all details")
+
+# 6. VIEW STUDENTS
 
 elif menu == "View Students":
     st.header("👨‍🎓 Registered Students")
@@ -219,21 +272,28 @@ elif menu == "View Students":
     else:
         st.info("No students registered")
 
+# 7. ISSUE BOOK
+
 elif menu == "Issue Book":
     st.header("📕 Issue Book")
 
-    cursor.execute("SELECT student_id, student_name FROM students")
+    cursor.execute(
+        "SELECT student_id, student_name FROM students"
+    )
     students = cursor.fetchall()
 
-    cursor.execute(
-        "SELECT book_id, book_name, quantity FROM books WHERE quantity > 0"
-    )
+    cursor.execute("""
+        SELECT book_id, book_name, quantity
+        FROM books WHERE quantity > 0
+    """)
     books = cursor.fetchall()
 
     if not students:
         st.warning("Please register a student first.")
+
     elif not books:
         st.warning("No books are currently available.")
+
     else:
         student = st.selectbox(
             "Select Student",
@@ -244,12 +304,14 @@ elif menu == "Issue Book":
         book = st.selectbox(
             "Select Book",
             books,
-            format_func=lambda x: f"{x[0]} - {x[1]} (Available: {x[2]})"
+            format_func=lambda x:
+            f"{x[0]} - {x[1]} (Available: {x[2]})"
         )
 
         due_date = st.date_input(
             "Expected Return Date",
-            value=date.today() - timedelta(days=3),
+            value=date.today() + timedelta(days=14),
+            min_value=date.today()
         )
 
         if st.button("Confirm Issue"):
@@ -258,8 +320,11 @@ elif menu == "Issue Book":
                 (student_id, book_id, issue_date, due_date, status)
                 VALUES (?, ?, ?, ?, ?)
             """, (
-                student[0], book[0], date.today().isoformat(),
-                due_date.isoformat(), "Issued"
+                student[0],
+                book[0],
+                date.today().isoformat(),
+                due_date.isoformat(),
+                "Issued"
             ))
 
             cursor.execute(
@@ -269,6 +334,8 @@ elif menu == "Issue Book":
 
             conn.commit()
             st.success("Book Issued Successfully!")
+
+# 8. RETURN BOOK
 
 elif menu == "Return Book":
     st.header("📗 Return Book")
@@ -310,6 +377,8 @@ elif menu == "Return Book":
     else:
         st.info("No books are currently issued.")
 
+# 9. VIEW ISSUE RECORDS
+
 elif menu == "View Issue Records":
     st.header("📋 Book Issue Records")
 
@@ -329,61 +398,9 @@ elif menu == "View Issue Records":
         st.dataframe(records, use_container_width=True)
     else:
         st.info("No issue records available")
-elif menu == "Fine Management Report":
-    st.header("📊 Fine Management Report")
-    st.write("Fine Rate: ₹5 per late day")
 
-    cursor.execute("""
-        SELECT students.student_id,
-               students.student_name,
-               books.book_name,
-               issues.due_date
-        FROM issues
-        JOIN students
-        ON issues.student_id = students.student_id
-        JOIN books
-        ON issues.book_id = books.book_id
-        WHERE issues.status = 'Issued'
-    """)
+# 10. DUE DATE AND FINE
 
-    records = cursor.fetchall()
-
-    total_fine = 0
-    overdue_count = 0
-
-    if records:
-        report = []
-
-        for record in records:
-            due = date.fromisoformat(record[3])
-            late_days = max(0, (date.today() - due).days)
-            fine = late_days * 5
-
-            total_fine += fine
-
-            if late_days > 0:
-                overdue_count += 1
-                report.append({
-                    "Student ID": record[0],
-                    "Student Name": record[1],
-                    "Book Name": record[2],
-                    "Due Date": record[3],
-                    "Late Days": late_days,
-                    "Fine Amount": f"₹{fine}"
-                })
-
-        col1, col2 = st.columns(2)
-        col1.metric("Overdue Books", overdue_count)
-        col2.metric("Total Pending Fine", f"₹{total_fine}")
-
-        st.subheader("Overdue Student Details")
-
-        if report:
-            st.dataframe(report, use_container_width=True)
-        else:
-            st.success("No overdue books!")
-    else:
-        st.info("No active issued books.")
 elif menu == "Due Date & Fine":
     st.header("📅 Due Date & Fine Management")
     st.write("Fine Rate: ₹5 per late day")
@@ -434,17 +451,73 @@ elif menu == "Due Date & Fine":
 
     else:
         st.info("No active issued books.")
+
+# 11. FINE MANAGEMENT REPORT
+
+elif menu == "Fine Management Report":
+    st.header("📊 Fine Management Report")
+    st.write("Fine Rate: ₹5 per late day")
+
+    cursor.execute("""
+        SELECT students.student_id,
+               students.student_name,
+               books.book_name,
+               issues.due_date
+        FROM issues
+        JOIN students ON issues.student_id=students.student_id
+        JOIN books ON issues.book_id=books.book_id
+        WHERE issues.status='Issued'
+    """)
+
+    records = cursor.fetchall()
+
+    total_fine = 0
+    overdue_count = 0
+    report = []
+
+    for record in records:
+        due = date.fromisoformat(record[3])
+        late_days = max(0, (date.today() - due).days)
+        fine = late_days * 5
+        total_fine += fine
+
+        if late_days > 0:
+            overdue_count += 1
+            report.append({
+                "Student ID": record[0],
+                "Student Name": record[1],
+                "Book Name": record[2],
+                "Due Date": record[3],
+                "Late Days": late_days,
+                "Fine Amount": f"₹{fine}"
+            })
+
+    col1, col2 = st.columns(2)
+    col1.metric("Overdue Books", overdue_count)
+    col2.metric("Total Pending Fine", f"₹{total_fine}")
+
+    st.subheader("Overdue Student Details")
+
+    if report:
+        st.dataframe(report, use_container_width=True)
+    else:
+        st.success("No overdue books!")
+
+# 12. BOOK AVAILABILITY ANALYTICS
+
 elif menu == "Book Availability Analytics":
-    st.header("elif📊 Book Availability Analytics")
+    st.header("📊 Book Availability Analytics")
 
-    cursor.execute("SELECT COUNT(*) FROM books")
-    total_books = cursor.fetchone()[0]
+    cursor.execute("SELECT SUM(quantity) FROM books")
+    total_books = cursor.fetchone()[0] or 0
 
-    cursor.execute("SELECT COUNT(*) FROM books WHERE status='Available'")
-    available_books = cursor.fetchone()[0]
-
-    cursor.execute("SELECT COUNT(*) FROM books WHERE status='Issued'")
+    cursor.execute("""
+        SELECT COUNT(*) FROM issues
+        WHERE status='Issued'
+    """)
     issued_books = cursor.fetchone()[0]
+
+    available_books = max(0, total_books - issued_books)
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Total Books", total_books)
@@ -454,7 +527,7 @@ elif menu == "Book Availability Analytics":
     st.subheader("📚 Category-wise Book Count")
 
     cursor.execute("""
-        SELECT category, COUNT(*)
+        SELECT category, SUM(quantity)
         FROM books
         GROUP BY category
     """)
@@ -462,7 +535,6 @@ elif menu == "Book Availability Analytics":
     category_data = cursor.fetchall()
 
     if category_data:
-        import pandas as pd
         df = pd.DataFrame(
             category_data,
             columns=["Category", "Book Count"]
@@ -470,10 +542,16 @@ elif menu == "Book Availability Analytics":
         st.bar_chart(df.set_index("Category"))
     else:
         st.info("No book data available.")
+
+# 13. STUDENT DASHBOARD
+
 elif menu == "Student Dashboard":
     st.header("🎓 Student Dashboard")
 
-    cursor.execute("SELECT student_id, student_name FROM students ORDER BY student_name")
+    cursor.execute("""
+        SELECT student_id, student_name
+        FROM students ORDER BY student_name
+    """)
     students = cursor.fetchall()
 
     if students:
@@ -484,10 +562,13 @@ elif menu == "Student Dashboard":
         )
 
         cursor.execute("""
-            SELECT books.book_name, issues.issue_date, issues.due_date
+            SELECT books.book_name,
+                   issues.issue_date,
+                   issues.due_date
             FROM issues
-            JOIN books ON issues.book_id = books.book_id
-            WHERE issues.student_id = ? AND issues.status = 'Issued'
+            JOIN books ON issues.book_id=books.book_id
+            WHERE issues.student_id=?
+            AND issues.status='Issued'
         """, (selected_student[0],))
 
         student_issues = cursor.fetchall()
@@ -529,55 +610,31 @@ elif menu == "Student Dashboard":
 
     else:
         st.info("No students registered.")
-        elif menu == "Book Availability Analytics":
-    st.header("📊 Book Availability Analytics")
 
-    cursor.execute("SELECT COUNT(*) FROM books")
-    total_books = cursor.fetchone()[0]
+# 14. AI BOOK RECOMMENDATION
 
-    cursor.execute("SELECT COUNT(*) FROM books WHERE status='Available'")
-    available_books = cursor.fetchone()[0]
-
-    cursor.execute("SELECT COUNT(*) FROM books WHERE status='Issued'")
-    issued_books = cursor.fetchone()[0]
-
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Total Books", total_books)
-    col2.metric("Available Books", available_books)
-    col3.metric("Issued Books", issued_books)
-
-    st.subheader("📚 Category-wise Book Count")
-
-    cursor.execute("""
-        SELECT category, COUNT(*)
-        FROM books
-        GROUP BY category
-    """)
-
-    category_data = cursor.fetchall()
-
-    if category_data:
-        import pandas as pd
-        df = pd.DataFrame(
-            category_data,
-            columns=["Category", "Book Count"]
-        )
-        st.bar_chart(df.set_index("Category"))
-    else:
-        st.info("No book data available.")
 elif menu == "AI Book Recommendation":
     st.header("🤖 AI Book Recommendation System")
 
-    cursor.execute(
-        "SELECT book_id, book_name, author, category FROM books"
-    )
+    cursor.execute("""
+        SELECT book_id, book_name, author, category
+        FROM books
+    """)
     books = cursor.fetchall()
 
     if len(books) < 2:
-        st.warning("Please add at least two books to get recommendations.")
+        st.warning(
+            "Please add at least two books to get recommendations."
+        )
     else:
-        book_names = [f"{b[1]} - {b[0]}" for b in books]
-        selected_name = st.selectbox("Choose a Book", book_names)
+        book_names = [
+            f"{b[1]} - {b[0]}" for b in books
+        ]
+
+        selected_name = st.selectbox(
+            "Choose a Book",
+            book_names
+        )
 
         if st.button("Get AI Recommendations"):
             selected_index = book_names.index(selected_name)
@@ -590,8 +647,13 @@ elif menu == "AI Book Recommendation":
             matrix = vectorizer.fit_transform(descriptions)
             similarity = cosine_similarity(matrix)
 
-            scores = list(enumerate(similarity[selected_index]))
-            scores.sort(key=lambda x: x[1], reverse=True)
+            scores = list(
+                enumerate(similarity[selected_index])
+            )
+            scores.sort(
+                key=lambda x: x[1],
+                reverse=True
+            )
 
             st.subheader("Recommended Books")
             count = 0
@@ -601,7 +663,9 @@ elif menu == "AI Book Recommendation":
                     st.write(f"📘 **{books[index][1]}**")
                     st.write(f"Author: {books[index][2]}")
                     st.write(f"Category: {books[index][3]}")
-                    st.write(f"Similarity: {score * 100:.2f}%")
+                    st.write(
+                        f"Similarity: {score * 100:.2f}%"
+                    )
                     st.divider()
                     count += 1
 
