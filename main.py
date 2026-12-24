@@ -1,33 +1,40 @@
 
 import streamlit as st
+import sqlite3
 
-st.set_page_config(
-    page_title="AI Smart Library",
-    page_icon="📚"
+conn = sqlite3.connect("library.db")
+cursor = conn.cursor()
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS books (
+    book_id TEXT PRIMARY KEY,
+    book_name TEXT,
+    author TEXT,
+    category TEXT,
+    quantity INTEGER
 )
+""")
+conn.commit()
 
-st.title("📚 AI-Based Smart Library")
-st.subheader("Book Management System")
+st.title("📚 AI Smart Library Management")
 
 menu = st.sidebar.selectbox(
-    "Select Menu",
-    ["Dashboard", "Add Books"]
+    "Menu",
+    ["Dashboard", "Add Books", "View Books"]
 )
 
 if menu == "Dashboard":
     st.header("Library Dashboard")
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Total Books", 100)
-    col2.metric("Issued Books", 25)
-    col3.metric("Available Books", 75)
+    cursor.execute("SELECT COUNT(*) FROM books")
+    total = cursor.fetchone()[0]
+    st.metric("Total Book Titles", total)
 
 elif menu == "Add Books":
-    st.header("📖 Add New Book")
+    st.header("Add New Book")
 
     book_id = st.text_input("Book ID")
     book_name = st.text_input("Book Name")
-    author = st.text_input("Author Name")
+    author = st.text_input("Author")
     category = st.selectbox(
         "Category",
         ["ECE", "Computer Science", "AI & ML", "Others"]
@@ -36,13 +43,30 @@ elif menu == "Add Books":
         "Quantity", min_value=1, step=1
     )
 
-    if st.button("Add Book"):
+    if st.button("Save Book"):
         if book_id and book_name and author:
-            st.success("Book Added Successfully!")
-            st.write("Book ID:", book_id)
-            st.write("Book Name:", book_name)
-            st.write("Author:", author)
-            st.write("Category:", category)
-            st.write("Quantity:", quantity)
+            try:
+                cursor.execute(
+                    "INSERT INTO books VALUES (?, ?, ?, ?, ?)",
+                    (book_id, book_name, author, category, quantity)
+                )
+                conn.commit()
+                st.success("Book Saved Successfully!")
+            except sqlite3.IntegrityError:
+                st.error("Book ID already exists!")
         else:
-            st.error("Please fill all details")
+            st.warning("Fill all details")
+
+elif menu == "View Books":
+    st.header("All Library Books")
+    cursor.execute("SELECT * FROM books")
+    books = cursor.fetchall()
+
+    if books:
+        st.dataframe(
+            books,
+            column_config=None,
+            use_container_width=True
+        )
+    else:
+        st.info("No books available")
