@@ -80,8 +80,9 @@ menu = st.sidebar.selectbox("Menu", [
     "Return Book",
     "View Issue Records",
     "Due Date & Fine",
-    "Fine Management Report",
-    "Student Dashboard",
+    "Fine Management Report"
+    "Book Availability Analytics",
+    "Student Dashboard"
     "AI Book Recommendation"
 ])
 
@@ -433,6 +434,42 @@ elif menu == "Due Date & Fine":
 
     else:
         st.info("No active issued books.")
+        elif menu == "Book Availability Analytics":
+    st.header("📊 Book Availability Analytics")
+
+    cursor.execute("SELECT COUNT(*) FROM books")
+    total_books = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM books WHERE status='Available'")
+    available_books = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM books WHERE status='Issued'")
+    issued_books = cursor.fetchone()[0]
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Books", total_books)
+    col2.metric("Available Books", available_books)
+    col3.metric("Issued Books", issued_books)
+
+    st.subheader("📚 Category-wise Book Count")
+
+    cursor.execute("""
+        SELECT category, COUNT(*)
+        FROM books
+        GROUP BY category
+    """)
+
+    category_data = cursor.fetchall()
+
+    if category_data:
+        import pandas as pd
+        df = pd.DataFrame(
+            category_data,
+            columns=["Category", "Book Count"]
+        )
+        st.bar_chart(df.set_index("Category"))
+    else:
+        st.info("No book data available.")
 elif menu == "Student Dashboard":
     st.header("🎓 Student Dashboard")
 
