@@ -1,6 +1,7 @@
 
 import streamlit as st
 import sqlite3
+from datetime import date, timedelta
 
 conn = sqlite3.connect("library.db")
 cursor = conn.cursor()
@@ -25,14 +26,33 @@ CREATE TABLE IF NOT EXISTS students (
 )
 """)
 
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS issues (
+    issue_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id TEXT,
+    book_id TEXT,
+    issue_date TEXT,
+    due_date TEXT,
+    status TEXT DEFAULT 'Issued'
+)
+""")
+
 conn.commit()
 
 st.title("📚 AI Smart Library Management")
 
 menu = st.sidebar.selectbox(
     "Menu",
-    ["Dashboard", "Add Books", "View Books",
-     "Student Registration", "View Students"]
+    [
+        "Dashboard",
+        "Add Books",
+        "View Books",
+        "Student Registration",
+        "View Students",
+        "Issue Book",
+        "Return Book",
+        "View Issue Records"
+    ]
 )
 
 if menu == "Dashboard":
@@ -44,9 +64,13 @@ if menu == "Dashboard":
     cursor.execute("SELECT COUNT(*) FROM students")
     total_students = cursor.fetchone()[0]
 
-    col1, col2 = st.columns(2)
-    col1.metric("Total Book Titles", total_books)
-    col2.metric("Registered Students", total_students)
+    cursor.execute("SELECT COUNT(*) FROM issues WHERE status='Issued'")
+    issued_books = cursor.fetchone()[0]
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Book Titles", total_books)
+    col2.metric("Students", total_students)
+    col3.metric("Books Issued", issued_books)
 
 elif menu == "Add Books":
     st.header("📖 Add New Book")
@@ -85,10 +109,7 @@ elif menu == "View Books":
     books = cursor.fetchall()
 
     if books:
-        st.dataframe(
-            books,
-            use_container_width=True
-        )
+        st.dataframe(books, use_container_width=True)
     else:
         st.info("No books available")
 
@@ -105,8 +126,7 @@ elif menu == "Student Registration":
 
     year = st.selectbox(
         "Year",
-        ["First Year", "Second Year",
-         "Third Year", "Final Year"]
+        ["First Year", "Second Year", "Third Year", "Final Year"]
     )
 
     email = st.text_input("Email ID")
@@ -116,8 +136,7 @@ elif menu == "Student Registration":
             try:
                 cursor.execute(
                     "INSERT INTO students VALUES (?, ?, ?, ?, ?)",
-                    (student_id, student_name,
-                     department, year, email)
+                    (student_id, student_name, department, year, email)
                 )
                 conn.commit()
                 st.success("Student Registered Successfully!")
@@ -133,9 +152,130 @@ elif menu == "View Students":
     students = cursor.fetchall()
 
     if students:
-        st.dataframe(
+        st.dataframe(students, use_container_width=True)
+    else:
+        st.info("No students registered")
+
+elif menu == "Issue Book":
+    st.header("📕 Issue Book")
+
+    cursor.execute(
+        "SELECT student_id, student_name FROM students"
+    )
+    students = cursor.fetchall()
+
+    cursor.execute(
+        "SELECT book_id, book_name, quantity FROM books WHERE quantity > 0"
+    )
+    books = cursor.fetchall()
+
+    if not students:
+        st.warning("Please register a student first.")
+    elif not books:
+        st.warning("No books are currently available.")
+    else:
+        student = st.selectbox(
+            "Select Student",
             students,
+            format_func=lambda x: f"{x[0]} - {x[1]}"
+        )
+
+        book = st.selectbox(
+            "Select Book",
+            books,
+            format_func=lambda x: f"{x[0]} - {x[1]} (Available: {x[2]})"
+        )
+
+        due_date = st.date_input(
+            "Expected Return Date",
+            value=date.today() + timedelta(days=14),
+            min_value=date.today()
+        )
+
+        if st.button("Confirm Issue"):
+            cursor.execute(
+                """INSERT INTO issues
+                (student_id, book_id, issue_date, due_date, status)
+                VALUES (?, ?, ?, ?, ?)""",
+                (
+                    student[0],
+                    book[0],
+                    date.today().isoformat(),
+                    due_date.isoformat(),
+                    "Issued"
+                )
+            )
+
+            cursor.execute(
+                "UPDATE books SET quantity = quantity - 1 WHERE book_id = ?",
+                (book[0],)
+            )
+
+            conn.commit()
+            st.success("Book Issued Successfully!")
+
+elif menu == "Return Book":
+    st.header("📗 Return Book")
+
+    cursor.execute("""
+        SELECT issues.issue_id, students.student_name,
+               books.book_name, issues.due_date
+        FROM issues
+        JOIN students ON issues.student_id = students.student_id
+        JOIN books ON issues.book_id = books.book_id
+        WHERE issues.status = 'Issued'
+    """)
+
+    active_issues = cursor.fetchall()
+
+    if active_issues:
+        selected_issue = st.selectbox(
+            "Select Book to Return",
+            active_issues,
+            format_func=lambda x:
+                f"Issue {x[0]} - {x[1]} - {x[2]} (Due: {x[3]})"
+        )
+
+        if st.button("Confirm Return"):
+            cursor.execute(
+                "UPDATE issues SET status='Returned' WHERE issue_id=?",
+                (selected_issue[0],)
+            )
+
+            cursor.execute(
+                """UPDATE books SET quantity = quantity + 1
+                WHERE book_id = (
+                    SELECT book_id FROM issues WHERE issue_id = ?
+                )""",
+                (selected_issue[0],)
+            )
+
+            conn.commit()
+            st.success("Book Returned Successfully!")
+    else:
+        st.info("No books are currently issued.")
+
+elif menu == "View Issue Records":
+    st.header("📋 Book Issue Records")
+
+    cursor.execute("""
+        SELECT issues.issue_id, students.student_name,
+               books.book_name, issues.issue_date,
+               issues.due_date, issues.status
+        FROM issues
+        JOIN students ON issues.student_id = students.student_id
+        JOIN books ON issues.book_id = books.book_id
+        ORDER BY issues.issue_id DESC
+    """)
+
+    records = cursor.fetchall()
+
+    if records:
+        st.dataframe(
+            records,
             use_container_width=True
         )
     else:
-        st.info("No students registered")
+        st.info("No issue records available")
+
+conn.close()
