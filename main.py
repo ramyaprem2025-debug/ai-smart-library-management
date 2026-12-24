@@ -81,6 +81,7 @@ menu = st.sidebar.selectbox("Menu", [
     "View Issue Records",
     "Due Date & Fine",
     "Fine Management Report",
+    "Student Dashboard",
     "AI Book Recommendation"
 ])
 
@@ -432,7 +433,65 @@ elif menu == "Due Date & Fine":
 
     else:
         st.info("No active issued books.")
+elif menu == "Student Dashboard":
+    st.header("🎓 Student Dashboard")
 
+    cursor.execute("SELECT student_id, student_name FROM students ORDER BY student_name")
+    students = cursor.fetchall()
+
+    if students:
+        selected_student = st.selectbox(
+            "Select Student",
+            students,
+            format_func=lambda x: f"{x[0]} - {x[1]}"
+        )
+
+        cursor.execute("""
+            SELECT books.book_name, issues.issue_date, issues.due_date
+            FROM issues
+            JOIN books ON issues.book_id = books.book_id
+            WHERE issues.student_id = ? AND issues.status = 'Issued'
+        """, (selected_student[0],))
+
+        student_issues = cursor.fetchall()
+
+        total_issued = len(student_issues)
+        overdue_count = 0
+        total_fine = 0
+        rows = []
+
+        for item in student_issues:
+            due = date.fromisoformat(item[2])
+            late_days = max(0, (date.today() - due).days)
+            fine = late_days * 5
+            total_fine += fine
+
+            if late_days > 0:
+                overdue_count += 1
+
+            rows.append({
+                "Book Name": item[0],
+                "Issue Date": item[1],
+                "Due Date": item[2],
+                "Late Days": late_days,
+                "Pending Fine": f"₹{fine}"
+            })
+
+        st.subheader(f"Student: {selected_student[1]}")
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Issued Books", total_issued)
+        c2.metric("Overdue Books", overdue_count)
+        c3.metric("Pending Fine", f"₹{total_fine}")
+
+        if rows:
+            st.subheader("Book Details")
+            st.dataframe(rows, use_container_width=True)
+        else:
+            st.info("This student has no active issued books.")
+
+    else:
+        st.info("No students registered.")
 elif menu == "AI Book Recommendation":
     st.header("🤖 AI Book Recommendation System")
 
