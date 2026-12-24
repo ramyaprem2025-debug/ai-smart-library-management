@@ -247,7 +247,7 @@ elif menu == "Issue Book":
         due_date = st.date_input(
             "Expected Return Date",
             value=date.today() + timedelta(days=14),
-            min_value=date.today()
+            value=date.today() - timedelta(days=3),
         )
 
         if st.button("Confirm Issue"):
