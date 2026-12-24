@@ -1,1 +1,25 @@
 
+
+import streamlit as st
+
+st.set_page_config(
+    page_title="AI Smart Library",
+    page_icon="📚",
+    layout="wide"
+)
+
+st.title("📚 AI-Based Smart Library Management System")
+
+st.subheader("Welcome to Smart Library")
+
+st.write(
+    "Manage Books, Students, Issues and AI Recommendations."
+)
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("Total Books", 100)
+col2.metric("Issued Books", 25)
+col3.metric("Available Books", 75)
+
+st.success("Smart Library Dashboard Created Successfully!")
