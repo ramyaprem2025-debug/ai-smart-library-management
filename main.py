@@ -5,6 +5,13 @@ from datetime import date, timedelta
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+st.set_page_config(
+    page_title="AI Smart Library",
+    page_icon="📚",
+    layout="wide"
+)
+
+# Database connection
 conn = sqlite3.connect("library.db")
 cursor = conn.cursor()
 
@@ -41,7 +48,39 @@ CREATE TABLE IF NOT EXISTS issues (
 
 conn.commit()
 
+# Admin login
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+
+if not st.session_state.logged_in:
+
+    st.title("📚 AI Smart Library Management")
+    st.header("🔐 Admin Login")
+
+    with st.form("login_form"):
+        username = st.text_input("Username")
+        password = st.text_input(
+            "Password",
+            type="password"
+        )
+
+        login = st.form_submit_button("Login")
+
+    if login:
+        if username == "admin" and password == "admin123":
+            st.session_state.logged_in = True
+            st.rerun()
+        else:
+            st.error("Invalid Username or Password")
+
+    st.stop()
+
+# Main application
 st.title("📚 AI Smart Library Management")
+
+if st.sidebar.button("Logout"):
+    st.session_state.logged_in = False
+    st.rerun()
 
 menu = st.sidebar.selectbox(
     "Menu",
@@ -59,6 +98,7 @@ menu = st.sidebar.selectbox(
 )
 
 if menu == "Dashboard":
+
     st.header("📊 Library Dashboard")
 
     cursor.execute("SELECT COUNT(*) FROM books")
@@ -73,11 +113,13 @@ if menu == "Dashboard":
     issued_books = cursor.fetchone()[0]
 
     col1, col2, col3 = st.columns(3)
+
     col1.metric("Book Titles", total_books)
     col2.metric("Students", total_students)
     col3.metric("Books Issued", issued_books)
 
 elif menu == "Add Books":
+
     st.header("📖 Add New Book")
 
     book_id = st.text_input("Book ID")
@@ -94,6 +136,7 @@ elif menu == "Add Books":
     )
 
     if st.button("Save Book"):
+
         if book_id and book_name and author:
             try:
                 cursor.execute(
@@ -102,12 +145,14 @@ elif menu == "Add Books":
                 )
                 conn.commit()
                 st.success("Book Saved Successfully!")
+
             except sqlite3.IntegrityError:
                 st.error("Book ID already exists!")
         else:
             st.warning("Fill all details")
 
 elif menu == "View Books":
+
     st.header("📚 All Library Books")
 
     cursor.execute("SELECT * FROM books")
@@ -119,6 +164,7 @@ elif menu == "View Books":
         st.info("No books available")
 
 elif menu == "Student Registration":
+
     st.header("🎓 Student Registration")
 
     student_id = st.text_input("Student ID")
@@ -137,6 +183,7 @@ elif menu == "Student Registration":
     email = st.text_input("Email ID")
 
     if st.button("Register Student"):
+
         if student_id and student_name and email:
             try:
                 cursor.execute(
@@ -145,12 +192,14 @@ elif menu == "Student Registration":
                 )
                 conn.commit()
                 st.success("Student Registered Successfully!")
+
             except sqlite3.IntegrityError:
                 st.error("Student ID already exists!")
         else:
             st.warning("Please fill all details")
 
 elif menu == "View Students":
+
     st.header("👨‍🎓 Registered Students")
 
     cursor.execute("SELECT * FROM students")
@@ -162,6 +211,7 @@ elif menu == "View Students":
         st.info("No students registered")
 
 elif menu == "Issue Book":
+
     st.header("📕 Issue Book")
 
     cursor.execute(
@@ -176,8 +226,10 @@ elif menu == "Issue Book":
 
     if not students:
         st.warning("Please register a student first.")
+
     elif not books:
         st.warning("No books are currently available.")
+
     else:
         student = st.selectbox(
             "Select Student",
@@ -198,6 +250,7 @@ elif menu == "Issue Book":
         )
 
         if st.button("Confirm Issue"):
+
             cursor.execute(
                 """INSERT INTO issues
                 (student_id, book_id, issue_date, due_date, status)
@@ -220,6 +273,7 @@ elif menu == "Issue Book":
             st.success("Book Issued Successfully!")
 
 elif menu == "Return Book":
+
     st.header("📗 Return Book")
 
     cursor.execute("""
@@ -234,6 +288,7 @@ elif menu == "Return Book":
     active_issues = cursor.fetchall()
 
     if active_issues:
+
         selected_issue = st.selectbox(
             "Select Book to Return",
             active_issues,
@@ -242,6 +297,7 @@ elif menu == "Return Book":
         )
 
         if st.button("Confirm Return"):
+
             cursor.execute(
                 "UPDATE issues SET status='Returned' WHERE issue_id=?",
                 (selected_issue[0],)
@@ -257,10 +313,12 @@ elif menu == "Return Book":
 
             conn.commit()
             st.success("Book Returned Successfully!")
+
     else:
         st.info("No books are currently issued.")
 
 elif menu == "View Issue Records":
+
     st.header("📋 Book Issue Records")
 
     cursor.execute("""
@@ -281,6 +339,7 @@ elif menu == "View Issue Records":
         st.info("No issue records available")
 
 elif menu == "AI Book Recommendation":
+
     st.header("🤖 AI Book Recommendation System")
 
     cursor.execute("""
@@ -294,6 +353,7 @@ elif menu == "AI Book Recommendation":
         st.warning(
             "Please add at least two books to get recommendations."
         )
+
     else:
         book_names = [
             f"{b[1]} - {b[0]}" for b in books
@@ -305,6 +365,7 @@ elif menu == "AI Book Recommendation":
         )
 
         if st.button("Get AI Recommendations"):
+
             selected_index = book_names.index(selected_name)
 
             descriptions = [
@@ -331,26 +392,20 @@ elif menu == "AI Book Recommendation":
             count = 0
 
             for index, score in scores:
+
                 if index != selected_index and score > 0:
-                    st.write(
-                        f"📘 **{books[index][1]}**"
-                    )
-                    st.write(
-                        f"Author: {books[index][2]}"
-                    )
-                    st.write(
-                        f"Category: {books[index][3]}"
-                    )
+
+                    st.write(f"📘 **{books[index][1]}**")
+                    st.write(f"Author: {books[index][2]}")
+                    st.write(f"Category: {books[index][3]}")
                     st.write(
                         f"Similarity: {score * 100:.2f}%"
                     )
+
                     st.divider()
                     count += 1
 
             if count == 0:
-                st.info(
-                    "No similar books found. Add more books "
-                    "with related categories or descriptions."
-                )
+                st.info("No similar books found.")
 
 conn.close()
