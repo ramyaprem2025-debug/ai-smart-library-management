@@ -2,6 +2,8 @@
 import streamlit as st
 import sqlite3
 from datetime import date, timedelta
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 conn = sqlite3.connect("library.db")
 cursor = conn.cursor()
@@ -51,12 +53,13 @@ menu = st.sidebar.selectbox(
         "View Students",
         "Issue Book",
         "Return Book",
-        "View Issue Records"
+        "View Issue Records",
+        "AI Book Recommendation"
     ]
 )
 
 if menu == "Dashboard":
-    st.header("Library Dashboard")
+    st.header("📊 Library Dashboard")
 
     cursor.execute("SELECT COUNT(*) FROM books")
     total_books = cursor.fetchone()[0]
@@ -64,7 +67,9 @@ if menu == "Dashboard":
     cursor.execute("SELECT COUNT(*) FROM students")
     total_students = cursor.fetchone()[0]
 
-    cursor.execute("SELECT COUNT(*) FROM issues WHERE status='Issued'")
+    cursor.execute(
+        "SELECT COUNT(*) FROM issues WHERE status='Issued'"
+    )
     issued_books = cursor.fetchone()[0]
 
     col1, col2, col3 = st.columns(3)
@@ -271,11 +276,81 @@ elif menu == "View Issue Records":
     records = cursor.fetchall()
 
     if records:
-        st.dataframe(
-            records,
-            use_container_width=True
-        )
+        st.dataframe(records, use_container_width=True)
     else:
         st.info("No issue records available")
+
+elif menu == "AI Book Recommendation":
+    st.header("🤖 AI Book Recommendation System")
+
+    cursor.execute("""
+        SELECT book_id, book_name, author, category
+        FROM books
+    """)
+
+    books = cursor.fetchall()
+
+    if len(books) < 2:
+        st.warning(
+            "Please add at least two books to get recommendations."
+        )
+    else:
+        book_names = [
+            f"{b[1]} - {b[0]}" for b in books
+        ]
+
+        selected_name = st.selectbox(
+            "Choose a Book",
+            book_names
+        )
+
+        if st.button("Get AI Recommendations"):
+            selected_index = book_names.index(selected_name)
+
+            descriptions = [
+                f"{b[1]} {b[2]} {b[3]}" for b in books
+            ]
+
+            vectorizer = TfidfVectorizer()
+            matrix = vectorizer.fit_transform(descriptions)
+
+            similarity = cosine_similarity(matrix)
+
+            scores = list(enumerate(
+                similarity[selected_index]
+            ))
+
+            scores = sorted(
+                scores,
+                key=lambda x: x[1],
+                reverse=True
+            )
+
+            st.subheader("Recommended Books")
+
+            count = 0
+
+            for index, score in scores:
+                if index != selected_index and score > 0:
+                    st.write(
+                        f"📘 **{books[index][1]}**"
+                    )
+                    st.write(
+                        f"Author: {books[index][2]}"
+                    )
+                    st.write(
+                        f"Category: {books[index][3]}"
+                    )
+                    st.write(
+                        f"Similarity: {score * 100:.2f}%"
+                    )
+                    st.divider()
+                    count += 1
+
+            if count == 0:
+                st.info(
+                    "No similar books found. Add more books "
+                    "with related categories or descriptions."
+                )
 
 conn.close()
