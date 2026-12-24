@@ -435,7 +435,7 @@ elif menu == "Due Date & Fine":
     else:
         st.info("No active issued books.")
 elif menu == "Book Availability Analytics":
-    st.header("📊 Book Availability Analytics")
+    st.header("elif📊 Book Availability Analytics")
 
     cursor.execute("SELECT COUNT(*) FROM books")
     total_books = cursor.fetchone()[0]
