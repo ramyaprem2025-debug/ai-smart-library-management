@@ -326,7 +326,61 @@ elif menu == "View Issue Records":
         st.dataframe(records, use_container_width=True)
     else:
         st.info("No issue records available")
+elif menu == "Fine Management Report":
+    st.header("📊 Fine Management Report")
+    st.write("Fine Rate: ₹5 per late day")
 
+    cursor.execute("""
+        SELECT students.student_id,
+               students.student_name,
+               books.book_name,
+               issues.due_date
+        FROM issues
+        JOIN students
+        ON issues.student_id = students.student_id
+        JOIN books
+        ON issues.book_id = books.book_id
+        WHERE issues.status = 'Issued'
+    """)
+
+    records = cursor.fetchall()
+
+    total_fine = 0
+    overdue_count = 0
+
+    if records:
+        report = []
+
+        for record in records:
+            due = date.fromisoformat(record[3])
+            late_days = max(0, (date.today() - due).days)
+            fine = late_days * 5
+
+            total_fine += fine
+
+            if late_days > 0:
+                overdue_count += 1
+                report.append({
+                    "Student ID": record[0],
+                    "Student Name": record[1],
+                    "Book Name": record[2],
+                    "Due Date": record[3],
+                    "Late Days": late_days,
+                    "Fine Amount": f"₹{fine}"
+                })
+
+        col1, col2 = st.columns(2)
+        col1.metric("Overdue Books", overdue_count)
+        col2.metric("Total Pending Fine", f"₹{total_fine}")
+
+        st.subheader("Overdue Student Details")
+
+        if report:
+            st.dataframe(report, use_container_width=True)
+        else:
+            st.success("No overdue books!")
+    else:
+        st.info("No active issued books.")
 elif menu == "Due Date & Fine":
     st.header("📅 Due Date & Fine Management")
     st.write("Fine Rate: ₹5 per late day")
