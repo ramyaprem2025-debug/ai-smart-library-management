@@ -612,7 +612,7 @@ elif menu == "Student Dashboard":
     else:
         st.info("No students registered.")
         
-        elif menu == "PDF Library Report":
+elif menu == "PDF Library Report":
 
     st.header("📄 PDF Library Report")
 
