@@ -747,7 +747,7 @@ elif menu == "AI Book Recommendation":
                     count += 1
 
             if count == 0:
-                st.info("No similar books found").
+                st.info("No similar books found.")
                         
     elif menu == "PDF Library Report":
                 st.header("📄 PDF Library Report")
