@@ -748,8 +748,7 @@ elif menu == "AI Book Recommendation":
 
             if count == 0:
                 st.info("No similar books found.")
-                        
- elif menu == "PDF Library Report":
+elif menu == "PDF Library Report":
                 st.header("📄 PDF Library Report")
 
                 from reportlab.pdfgen import canvas
