@@ -1,5 +1,6 @@
 
 import streamlit as st
+from supabase import create_client
 import sqlite3
 import pandas as pd
 from datetime import date, timedelta
