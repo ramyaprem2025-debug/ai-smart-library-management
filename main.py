@@ -88,14 +88,15 @@ menu = st.sidebar.selectbox("Menu", [
     "Search Books",
     "Student Registration",
     "View Students",
-    "Issue Book",
+    "Issue Book", 
     "Return Book",
     "View Issue Records",
     "Due Date & Fine",
     "Fine Management Report",
     "Book Availability Analytics",
     "Student Dashboard",
-    "AI Book Recommendation"
+    "AI Book Recommendation", 
+    "PDF Library Report"
 ])
 
 # 1. DASHBOARD
