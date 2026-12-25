@@ -250,22 +250,21 @@ elif menu == "Student Registration":
     if st.button("Register Student"):
         if student_id and student_name and email:
             try:
-                cursor.execute(
-                    "INSERT INTO students VALUES (?, ?, ?, ?, ?)",
-                    (
-                        student_id,
-                        student_name,
-                        department,
-                        year,
-                        email
-                    )
-                )
-                conn.commit()
+                supabase.table("students").insert({
+                    "student_id": student_id,
+                    "student_name": student_name,
+                    "department": department,
+                    "year": year,
+                    "email": email
+                }).execute()
+
                 st.success("Student Registered Successfully!")
-            except sqlite3.IntegrityError:
-                st.error("Student ID already exists!")
+
+            except Exception as e:
+                st.error(f"Registration Error: {e}")
         else:
             st.warning("Please fill all details")
+
 
 # 6. VIEW STUDENTS
 
