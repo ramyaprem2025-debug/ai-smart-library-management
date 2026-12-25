@@ -611,6 +611,82 @@ elif menu == "Student Dashboard":
 
     else:
         st.info("No students registered.")
+        
+        elif menu == "PDF Library Report":
+
+    st.header("📄 PDF Library Report")
+
+    from reportlab.pdfgen import canvas
+    from io import BytesIO
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+
+    # Report Title
+    pdf.setFont("Helvetica-Bold", 18)
+    pdf.drawString(150, 800, "AI SMART LIBRARY REPORT")
+
+    pdf.setFont("Helvetica", 12)
+    pdf.drawString(50, 760, f"Report Date: {date.today()}")
+
+    # Book Details
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM books")
+    books = cursor.fetchall()
+
+    pdf.setFont("Helvetica-Bold", 14)
+    pdf.drawString(50, 720, "BOOK DETAILS")
+
+    pdf.setFont("Helvetica", 10)
+    y = 690
+
+    for book in books:
+        pdf.drawString(
+            50, y,
+            f"{book[0]} - {book[1]} - {book[2]} - Qty: {book[4]}"
+        )
+        y -= 20
+
+        if y < 50:
+            pdf.showPage()
+            pdf.setFont("Helvetica", 10)
+            y = 800
+
+    # Student Details
+    pdf.showPage()
+    pdf.setFont("Helvetica-Bold", 14)
+    pdf.drawString(50, 800, "STUDENT DETAILS")
+
+    cursor.execute("SELECT * FROM students")
+    students = cursor.fetchall()
+
+    pdf.setFont("Helvetica", 10)
+    y = 770
+
+    for student in students:
+        pdf.drawString(
+            50, y,
+            f"{student[0]} - {student[1]} - {student[2]}"
+        )
+        y -= 20
+
+        if y < 50:
+            pdf.showPage()
+            pdf.setFont("Helvetica", 10)
+            y = 800
+
+    # Generate PDF
+    pdf.save()
+    buffer.seek(0)
+
+    st.success("PDF Report Generated Successfully!")
+
+    st.download_button(
+        label="📥 Download PDF Report",
+        data=buffer,
+        file_name="Library_Report.pdf",
+        mime="application/pdf"
+    )
 
 # 14. AI BOOK RECOMMENDATION
 
