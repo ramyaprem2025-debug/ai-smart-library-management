@@ -671,6 +671,34 @@ elif menu == "AI Book Recommendation":
                     count += 1
 
             if count == 0:
-                st.info("No similar books found.")
+                st.info("No similar books found.
+                        
+    elif menu == "PDF Library Report":
+                st.header("📄 PDF Library Report")
 
-conn.close()
+                from reportlab.pdfgen import canvas
+                from io import BytesIO
+
+                 buffer = BytesIO()
+                 pdf = canvas.Canvas(buffer)
+
+                 pdf.setFont("Helvetica-Bold", 18)
+                 pdf.drawString(150, 800, "AI SMART LIBRARY REPORT")
+
+                 pdf.setFont("Helvetica", 12)
+                 pdf.drawString(50, 750, f"Report Date: {date.today()}")
+
+                 pdf.drawString(50, 710, "Library Management System")
+                 pdf.drawString(50, 680, "Report generated successfully.")
+
+                 pdf.save()
+                 buffer.seek(0)
+
+                 st.download_button(
+                     label="📥 Download PDF Report",
+                     data=buffer,
+                     file_name="Library_Report.pdf",
+                     mime="application/pdf"
+               )
+    
+           conn.close()
